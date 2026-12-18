@@ -1,0 +1,8 @@
+{
+  "name": "ШБ-24-1 — Үйден оқу",
+  "description": "Ағылшын тіліндегі үйден оқу (Home Reading) интерактивті оқу платформасы: мәтіндер, дыбыстау, сөздік, тест, дәптер және оқу ойындары.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

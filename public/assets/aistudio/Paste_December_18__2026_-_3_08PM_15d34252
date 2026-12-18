@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ШБ-24-1 — Үйден оқу (Editorial Studio)</title>
+  <style>
+    :root {
+      --bg: #f4efe6;
+      --surface: #fbf9f5;
+      --surface-2: #eae3d5;
+      --text: #1b1916;
+      --muted: #5d564b;
+      --accent: #1d4e46;
+      --accent-soft: #dcebe6;
+      --border: #d6cdbd;
+      --ok: #1b6b43;
+      --err: #a62626;
+      --font-size: 18px;
+    }
+    body.dark {
+      --bg: #121312;
+      --surface: #1a1c1b;
+      --surface-2: #242725;
+      --text: #edeae2;
+      --muted: #a6a094;
+      --accent: #68b5a4;
+      --accent-soft: #203531;
+      --border: #2f3331;
+      --ok: #58c08a;
+      --err: #e26d6d;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, sans-serif;
+      line-height: 1.55;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 12px 20px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+    .brand { font-family: Georgia, serif; font-weight: 700; font-size: 18px; }
+    .controls, .tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+    button, select, input, textarea {
+      font: inherit;
+      color: var(--text);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 7px 12px;
+    }
+    button { cursor: pointer; }
+    button.primary, .tab.active {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+    body.dark button.primary, body.dark .tab.active { color: #111; }
+    textarea { width: 100%; }
+
+    .layout { display: grid; grid-template-columns: 300px 1fr; min-height: calc(100vh - 62px); }
+    aside {
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .box, .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+    }
+    .box { background: var(--surface-2); padding: 12px; border-radius: 12px; }
+    .bar { height: 8px; background: var(--border); border-radius: 999px; overflow: hidden; margin-top: 6px; }
+    .bar > div { height: 100%; background: var(--accent); width: 0; }
+    .story-item { width: 100%; text-align: left; background: transparent; border-color: transparent; margin-bottom: 6px; }
+    .story-item.active { background: var(--accent-soft); border-color: var(--accent); }
+
+    main { max-width: 1080px; width: 100%; margin: 0 auto; padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+    .reading-text { font-family: Georgia, serif; font-size: var(--font-size); line-height: 1.9; }
+    .word-token { cursor: pointer; border-radius: 4px; padding: 0 1px; }
+    .word-token:hover { background: var(--accent-soft); color: var(--accent); }
+    .hl-yellow { background: rgba(235, 195, 64, 0.38); border-radius: 4px; }
+    .hl-green { background: rgba(88, 192, 138, 0.32); border-radius: 4px; }
+
+    .bilingual { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+    .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .wrap { flex-wrap: wrap; }
+    .stack { display: flex; flex-direction: column; gap: 8px; }
+    .muted { color: var(--muted); font-size: 13px; }
+    .ipa { color: var(--accent); font-family: monospace; margin: 4px 0; }
+    .ok { color: var(--ok); font-weight: 700; }
+    .err { color: var(--err); font-weight: 700; }
+    .hidden { display: none; }
+
+    .popover {
+      position: fixed;
+      z-index: 50;
+      width: 280px;
+      padding: 14px;
+      border-radius: 14px;
+      background: var(--surface);
+      border: 1px solid var(--accent);
+      box-shadow: 0 14px 34px rgba(0,0,0,0.22);
+    }
+    @media (max-width: 860px) {
+      .layout, .bilingual { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">ШБ-24-1 · Editorial Studio</div>
+    <div class="controls">
+      <input id="studentName" type="text" placeholder="Студент аты-жөні..." style="width:170px;" />
+      <button id="fontMinus" type="button">A-</button>
+      <button id="fontPlus" type="button">A+</button>
+      <select id="rateSelect">
+        <option value="0.75">0.75x</option>
+        <option value="1" selected>1.0x</option>
+      </select>
+      <button id="themeBtn" type="button">🌙 / ☀️</button>
+      <button id="exportBtn" type="button">CSV Есеп</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside>
+      <div class="box">
+        <div class="row"><span>Прогресс</span><strong id="progressLabel">0 / 0</strong></div>
+        <div class="bar"><div id="progressFill"></div></div>
+      </div>
+      <input id="searchInput" type="search" placeholder="Іздеу..." />
+      <select id="semFilter">
+        <option value="all">Барлық семестр</option>
+        <option value="V">V семестр</option>
+        <option value="VI">VI семестр</option>
+        <option value="VIII">VIII семестр</option>
+      </select>
+      <div id="storyList"></div>
+    </aside>
+
+    <main>
+      <section class="card">
+        <div class="row wrap">
+          <div>
+            <div id="storyMeta" class="muted"></div>
+            <h1 id="storyTitle" style="margin:4px 0 0;font-family:Georgia,serif;"></h1>
+          </div>
+          <div class="controls">
+            <button id="speakStoryBtn" type="button">🔊 Тыңдау</button>
+            <button id="stopSpeakBtn" type="button">⏹</button>
+            <button id="toggleDoneBtn" class="primary" type="button">Оқылды</button>
+          </div>
+        </div>
+      </section>
+
+      <nav class="tabs">
+        <button class="tab active" data-tab="read" type="button">📖 Мәтін</button>
+        <button class="tab" data-tab="studio" type="button">⇄ Аударма студиясы</button>
+        <button class="tab" data-tab="vocab" type="button">🔤 Сөздік</button>
+        <button class="tab" data-tab="quiz" type="button">❓ Тест</button>
+        <button class="tab" data-tab="games" type="button">🎮 Ойындар &amp; Blitz</button>
+        <button class="tab" data-tab="saved" type="button">⭐ Сақталған (<span id="savedCount">0</span>)</button>
+      </nav>
+
+      <section id="tab-read" class="card">
+        <div class="controls" style="margin-bottom:10px;">
+          <span class="muted">Маркер:</span>
+          <button id="hlYellowBtn" type="button">🟨 Қиын сөз</button>
+          <button id="hlGreenBtn" type="button">🟩 Аудармаға</button>
+          <button id="hlClearBtn" type="button">Тазалау</button>
+        </div>
+        <div id="readingContainer" class="reading-text"></div>
+      </section>
+
+      <section id="tab-studio" class="card hidden">
+        <div class="bilingual">
+          <div class="box">
+            <strong>Түпнұсқа (EN)</strong>
+            <div id="studioSource" class="reading-text" style="margin-top:8px;"></div>
+          </div>
+          <div class="box">
+            <strong>Сіздің әдеби аудармаңыз (KK)</strong>
+            <textarea id="notesArea" rows="8" style="margin-top:8px;" placeholder="Трансформацияларды қолданып қазақша аударыңыз..."></textarea>
+            <div class="controls" style="margin-top:8px;">
+              <button id="saveNotesBtn" class="primary" type="button">Сақтау</button>
+              <span id="notesStatus" class="muted"></span>
+            </div>
+          </div>
+        </div>
+        <div class="box" style="margin-top:12px;">
+          <strong>WorldSkills Трансформация тренажері</strong>
+          <div id="transformPrompt" style="margin-top:6px;"></div>
+          <div class="controls" style="margin-top:8px;">
+            <select id="transformChoice">
+              <option value="transcription">Транскрипция / Транслитерация</option>
+              <option value="calque">Калькалау</option>
+              <option value="word-order">Сөз тәртібін өзгерту</option>
+              <option value="explicatory">Түсіндірме аударма</option>
+            </select>
+            <button id="checkTransformBtn" class="primary" type="button">Тексеру</button>
+            <span id="transformFeedback" class="muted"></span>
+          </div>
+        </div>
+      </section>
+
+      <section id="tab-vocab" class="card hidden">
+        <div id="vocabContainer" class="grid"></div>
+      </section>
+
+      <section id="tab-quiz" class="card hidden">
+        <div id="questionsContainer"></div>
+        <div id="tfContainer" style="margin-top:12px;"></div>
+      </section>
+
+      <section id="tab-games" class="card hidden">
+        <div class="grid">
+          <div class="box">
+            <strong>1. Флеш-карта</strong>
+            <div id="fcFront" style="font-size:22px;font-weight:700;margin-top:8px;"></div>
+            <div id="fcIpa" class="ipa"></div>
+            <div id="fcBack" class="muted"></div>
+            <div class="controls" style="margin-top:8px;">
+              <button id="fcFlipBtn" type="button">Ашу</button>
+              <button id="fcSpeakBtn" type="button">🔊</button>
+              <button id="fcNextBtn" class="primary" type="button">Келесі</button>
+            </div>
+          </div>
+
+          <div class="box">
+            <strong>2. Сәйкестендіру</strong>
+            <div id="matchContainer" style="margin-top:8px;"></div>
+            <button id="checkMatchBtn" class="primary" style="margin-top:8px;" type="button">Тексеру</button>
+            <div id="matchResult" class="muted" style="margin-top:6px;"></div>
+          </div>
+
+          <div class="box">
+            <strong>3. 10 сек Speed Blitz</strong>
+            <div class="row" style="margin-top:6px;">
+              <button id="blitzStartBtn" class="primary" type="button">Бастау</button>
+              <strong id="blitzTimer">10s</strong>
+            </div>
+            <div id="blitzWord" style="font-size:20px;font-weight:700;margin-top:8px;"></div>
+            <div id="blitzOptions" class="stack" style="margin-top:6px;"></div>
+            <div id="blitzScore" class="muted" style="margin-top:6px;"></div>
+          </div>
+        </div>
+      </section>
+
+      <section id="tab-saved" class="card hidden">
+        <div id="savedContainer" class="grid"></div>
+      </section>
+    </main>
+  </div>
+
+  <div id="popover" class="popover hidden">
+    <div class="row">
+      <strong id="popWord"></strong>
+      <button id="popClose" type="button">✕</button>
+    </div>
+    <div id="popIpa" class="ipa"></div>
+    <div id="popMeaning"></div>
+    <div class="controls" style="margin-top:10px;">
+      <button id="popSpeak" type="button">🔊</button>
+      <button id="popHl" type="button">🟨</button>
+      <button id="popSave" class="primary" type="button">⭐ Сақтау</button>
+    </div>
+  </div>
+
+  <script>
+    const DICTIONARY = {
+      sorter: { ipa: "/ˈsɔː.tər/", kk: "сұрыптаушы" },
+      envelope: { ipa: "/ˈen.və.ləʊp/", kk: "конверт" },
+      jealousy: { ipa: "/ˈdʒel.ə.si/", kk: "қызғаныш" },
+      dismissed: { ipa: "/dɪsˈmɪst/", kk: "жұмыстан шығарылған" },
+      unemployed: { ipa: "/ˌʌn.ɪmˈplɔɪd/", kk: "жұмыссыз" },
+      engineer: { ipa: "/ˌen.dʒɪˈnɪər/", kk: "инженер" },
+      ambition: { ipa: "/æmˈbɪʃ.ən/", kk: "ұмтылыс" },
+      burglar: { ipa: "/ˈbɜː.ɡlər/", kk: "ұры" },
+      vault: { ipa: "/vɔːlt/", kk: "сейф" },
+      honest: { ipa: "/ˈɒn.ɪst/", kk: "адал" },
+      verger: { ipa: "/ˈvɜː.dʒər/", kk: "шіркеу қызметкері" },
+      mystery: { ipa: "/ˈmɪs.tər.i/", kk: "жұмбақ" },
+      evidence: { ipa: "/ˈev.ɪ.dəns/", kk: "дәлел" }
+    };
+
+    const STORIES = [
+      {
+        id: "lost-in-the-post",
+        sem: "V",
+        title: "Lost in the Post",
+        author: "A. Philips",
+        topic: "Лексикалық баламалар",
+        text: "Ainsley worked as a post-office sorter. One day an envelope addressed to his wife arrived, and jealousy made him hide it. He was dismissed and became unemployed.",
+        vocab: ["sorter", "envelope", "jealousy", "dismissed", "unemployed"],
+        transform: { sentence: "Ainsley — пошта сұрыптаушысы", method: "transcription", hint: "Жалқы есімді транскрипциялау + қызмет атауы" },
+        questions: ["What was Ainsley's job?", "Why did he hide the letter?"],
+        tf: [{ q: "Jealousy caused problems.", a: true }]
+      },
+      {
+        id: "success-story",
+        sem: "V",
+        title: "Success Story",
+        author: "J. G. Cozzens",
+        topic: "Сөз тәртібі",
+        text: "Two young engineers worked on a project. Richards used ambition and confidence to impress the directors.",
+        vocab: ["engineer", "ambition"],
+        transform: { sentence: "Richards used ambition to impress directors.", method: "word-order", hint: "Қазақша баяндауыш соңында келеді" },
+        questions: ["How did Richards impress the directors?"],
+        tf: [{ q: "Both engineers acted identically.", a: false }]
+      },
+      {
+        id: "jimmy-valentine",
+        sem: "V",
+        title: "Jimmy Valentine's Reformation",
+        author: "O. Henry",
+        topic: "Транскрипция",
+        text: "A former burglar tried to live an honest life until a child was locked inside a bank vault.",
+        vocab: ["burglar", "honest", "vault"],
+        transform: { sentence: "Jimmy Valentine — Джимми Валентин", method: "transcription", hint: "Ағылшын жалқы есімдерін қазақшаға түсіру" },
+        questions: ["What happened at the bank?"],
+        tf: [{ q: "Jimmy wanted to stay honest.", a: true }]
+      },
+      {
+        id: "the-verger",
+        sem: "VI",
+        title: "The Verger",
+        author: "W. S. Maugham",
+        topic: "Түсіндірме аударма",
+        text: "Foreman served as a verger for years before starting a new business.",
+        vocab: ["verger"],
+        transform: { sentence: "verger — шіркеу қызметкері (қауымдастық шырақшысы)", method: "explicatory", hint: "Мәдени реалияны түсіндіріп аудару" },
+        questions: ["Why did Foreman leave the church?"],
+        tf: [{ q: "Foreman opened a business.", a: true }]
+      },
+      {
+        id: "blue-jar",
+        sem: "VIII",
+        title: "The Mystery of the Blue Jar",
+        author: "Agatha Christie",
+        topic: "Калькалау",
+        text: "Jack searched for evidence to solve the mystery around the blue jar.",
+        vocab: ["mystery", "evidence"],
+        transform: { sentence: "the blue jar — көк құмыра", method: "calque", hint: "Тікелей лексикалық сәйкестік" },
+        questions: ["What was Jack looking for?"],
+        tf: [{ q: "Evidence mattered in the story.", a: true }]
+      }
+    ];
+
+    const state = {
+      currentId: STORIES[0].id,
+      fontSize: 18,
+      rate: 1,
+      markerMode: "yellow",
+      activePopWord: null,
+      student: localStorage.getItem("hr_student") || "",
+      done: JSON.parse(localStorage.getItem("hr_done") || "[]"),
+      notes: JSON.parse(localStorage.getItem("hr_notes") || "{}"),
+      saved: JSON.parse(localStorage.getItem("hr_saved") || "[]"),
+      highlights: JSON.parse(localStorage.getItem("hr_hl") || "{}"),
+      fcIndex: 0,
+      fcFlipped: false,
+      blitzScore: 0,
+      blitzTimerId: null,
+      blitzAnswer: null
+    };
+
+    const $ = (id) => document.getElementById(id);
+    const currentStory = () => STORIES.find((s) => s.id === state.currentId) || STORIES[0];
+
+    function speak(text) {
+      if (!("speechSynthesis" in window)) return;
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = "en-US";
+      u.rate = state.rate;
+      window.speechSynthesis.speak(u);
+    }
+
+    function saveStorage() {
+      localStorage.setItem("hr_student", state.student);
+      localStorage.setItem("hr_done", JSON.stringify(state.done));
+      localStorage.setItem("hr_notes", JSON.stringify(state.notes));
+      localStorage.setItem("hr_saved", JSON.stringify(state.saved));
+      localStorage.setItem("hr_hl", JSON.stringify(state.highlights));
+    }
+
+    function renderSidebar() {
+      const q = $("searchInput").value.trim().toLowerCase();
+      const sem = $("semFilter").value;
+      const list = STORIES.filter(
+        (s) => (sem === "all" || s.sem === sem) && (!q || `${s.title} ${s.author}`.toLowerCase().includes(q))
+      );
+      $("storyList").innerHTML = list.map((s) =>
+        `<button class="story-item ${s.id === state.currentId ? "active" : ""}" data-id="${s.id}" type="button">
+          <strong>${s.title}</strong> ${state.done.includes(s.id) ? "✓" : ""}
+        </button>`
+      ).join("");
+      document.querySelectorAll(".story-item").forEach((b) => {
+        b.onclick = () => { state.currentId = b.dataset.id; state.fcIndex = 0; state.fcFlipped = false; render(); };
+      });
+      $("progressLabel").textContent = `${state.done.length} / ${STORIES.length}`;
+      $("progressFill").style.width = `${Math.round((state.done.length / STORIES.length) * 100)}%`;
+      $("savedCount").textContent = state.saved.length;
+    }
+
+    function renderMain() {
+      const s = currentStory();
+      const hlMap = state.highlights[s.id] || {};
+      $("storyMeta").textContent = `${s.sem} семестр · ${s.topic}`;
+      $("storyTitle").textContent = `${s.title} — ${s.author}`;
+      $("toggleDoneBtn").textContent = state.done.includes(s.id) ? "Оқылды ✓" : "Оқылды";
+      $("studioSource").textContent = s.text;
+      $("transformPrompt").innerHTML = `<strong>Мысал:</strong> ${s.transform.sentence} <span class="muted">(${s.transform.hint})</span>`;
+      $("transformFeedback").textContent = "";
+
+      $("readingContainer").innerHTML = s.text.split(/(\s+)/).map((part) => {
+        const clean = part.toLowerCase().replace(/[^a-z'-]/g, "");
+        if (!clean) return part;
+        const cls = hlMap[clean] ? `hl-${hlMap[clean]}` : "";
+        return `<span class="word-token ${cls}" data-word="${clean}">${part}</span>`;
+      }).join("");
+
+      document.querySelectorAll(".word-token").forEach((el) => {
+        el.onclick = (e) => openPopover(el.dataset.word, e.clientX, e.clientY);
+      });
+
+      $("vocabContainer").innerHTML = s.vocab.map((w) => {
+        const info = DICTIONARY[w] || { ipa: "/.../", kk: "аударма" };
+        return `<div class="box"><div class="row"><strong>${w}</strong><button onclick="window.__speak('${w}')" type="button">🔊</button></div><div class="ipa">${info.ipa}</div><div>${info.kk}</div></div>`;
+      }).join("");
+
+      $("questionsContainer").innerHTML = `<ol>${s.questions.map((q) => `<li>${q}</li>`).join("")}</ol>`;
+      $("tfContainer").innerHTML = s.tf.map((item, i) =>
+        `<div class="box" style="margin-top:8px;"><div>${item.q}</div>
+          <div class="controls" style="margin-top:6px;">
+            <button onclick="window.__checkTF(${i}, true)" type="button">True</button>
+            <button onclick="window.__checkTF(${i}, false)" type="button">False</button>
+            <span id="tf-${i}" class="muted"></span>
+          </div></div>`
+      ).join("");
+
+      $("notesArea").value = state.notes[s.id] || "";
+      $("notesStatus").textContent = "";
+      renderGames();
+      renderSaved();
+    }
+
+    function openPopover(word, x, y) {
+      state.activePopWord = word;
+      const info = DICTIONARY[word] || { ipa: "/.../", kk: "Сөздікте жоқ" };
+      $("popWord").textContent = word;
+      $("popIpa").textContent = info.ipa;
+      $("popMeaning").textContent = info.kk;
+      const pop = $("popover");
+      pop.style.left = `${Math.min(window.innerWidth - 300, Math.max(12, x))}px`;
+      pop.style.top = `${Math.min(window.innerHeight - 180, Math.max(70, y + 12))}px`;
+      pop.classList.remove("hidden");
+      speak(word);
+      $("popSpeak").onclick = () => speak(word);
+      $("popHl").onclick = () => {
+        const id = currentStory().id;
+        state.highlights[id] = state.highlights[id] || {};
+        state.highlights[id][word] = state.markerMode;
+        saveStorage();
+        renderMain();
+      };
+      $("popSave").onclick = () => {
+        if (!state.saved.some((item) => item.word === word)) {
+          state.saved.push({ word, ...info });
+          saveStorage();
+          renderSidebar();
+          renderSaved();
+        }
+      };
+    }
+
+    function renderGames() {
+      const words = currentStory().vocab;
+      const word = words[state.fcIndex % words.length];
+      const info = DICTIONARY[word] || { ipa: "/.../", kk: "аударма" };
+      $("fcFront").textContent = word;
+      $("fcIpa").textContent = info.ipa;
+      $("fcBack").textContent = state.fcFlipped ? info.kk : "•••";
+
+      const pairs = words.slice(0, 3).map((w) => ({ w, kk: (DICTIONARY[w] || { kk: w }).kk }));
+      const options = pairs.map((p) => p.kk).sort();
+      $("matchContainer").innerHTML = pairs.map((p, i) =>
+        `<div class="row" style="margin-top:6px;"><span>${p.w}</span>
+          <select class="match-select" data-ans="${p.kk}" id="m-${i}">
+            <option value="">—</option>${options.map((o) => `<option value="${o}">${o}</option>`).join("")}
+          </select></div>`
+      ).join("");
+      $("matchResult").textContent = "";
+    }
+
+    function renderSaved() {
+      $("savedContainer").innerHTML = state.saved.length
+        ? state.saved.map((i) => `<div class="box"><div class="row"><strong>${i.word}</strong><button onclick="window.__speak('${i.word}')" type="button">🔊</button></div><div class="ipa">${i.ipa}</div><div>${i.kk}</div></div>`).join("")
+        : `<p class="muted">Сақталған сөздер жоқ.</p>`;
+    }
+
+    function nextBlitzRound() {
+      const keys = Object.keys(DICTIONARY);
+      const target = keys[Math.floor(Math.random() * keys.length)];
+      state.blitzAnswer = target;
+      $("blitzWord").textContent = target;
+      const opts = [target, ...keys.filter((k) => k !== target).sort(() => 0.5 - Math.random()).slice(0, 2)].sort(() => 0.5 - Math.random());
+      $("blitzOptions").innerHTML = opts.map((k) =>
+        `<button onclick="window.__answerBlitz('${k}')" type="button">${DICTIONARY[k].kk}</button>`
+      ).join("");
+    }
+
+    function render() { renderSidebar(); renderMain(); }
+
+    window.__speak = speak;
+    window.__checkTF = (i, val) => {
+      const ok = currentStory().tf[i].a === val;
+      $(`tf-${i}`).innerHTML = ok ? `<span class="ok">Дұрыс!</span>` : `<span class="err">Қате</span>`;
+    };
+    window.__answerBlitz = (choice) => {
+      if (choice === state.blitzAnswer) state.blitzScore += 1;
+      $("blitzScore").textContent = `Ұпай: ${state.blitzScore}`;
+      nextBlitzRound();
+    };
+
+    $("studentName").value = state.student;
+    $("studentName").oninput = (e) => { state.student = e.target.value; saveStorage(); };
+
+    document.querySelectorAll(".tab").forEach((btn) => {
+      btn.onclick = () => {
+        document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t === btn));
+        ["read", "studio", "vocab", "quiz", "games", "saved"].forEach((name) => {
+          $(`tab-${name}`).classList.toggle("hidden", name !== btn.dataset.tab);
+        });
+      };
+    });
+
+    $("searchInput").oninput = renderSidebar;
+    $("semFilter").onchange = renderSidebar;
+    $("themeBtn").onclick = () => document.body.classList.toggle("dark");
+    $("fontMinus").onclick = () => { state.fontSize = Math.max(14, state.fontSize - 1); document.documentElement.style.setProperty("--font-size", `${state.fontSize}px`); };
+    $("fontPlus").onclick = () => { state.fontSize = Math.min(26, state.fontSize + 1); document.documentElement.style.setProperty("--font-size", `${state.fontSize}px`); };
+    $("rateSelect").onchange = (e) => { state.rate = parseFloat(e.target.value); };
+    $("speakStoryBtn").onclick = () => speak(currentStory().text);
+    $("stopSpeakBtn").onclick = () => window.speechSynthesis && window.speechSynthesis.cancel();
+    $("toggleDoneBtn").onclick = () => {
+      const id = currentStory().id;
+      state.done = state.done.includes(id) ? state.done.filter((x) => x !== id) : [...state.done, id];
+      saveStorage(); render();
+    };
+    $("hlYellowBtn").onclick = () => { state.markerMode = "yellow"; };
+    $("hlGreenBtn").onclick = () => { state.markerMode = "green"; };
+    $("hlClearBtn").onclick = () => { delete state.highlights[currentStory().id]; saveStorage(); renderMain(); };
+    $("saveNotesBtn").onclick = () => { state.notes[currentStory().id] = $("notesArea").value; saveStorage(); $("notesStatus").textContent = "Сақталды ✓"; };
+    $("checkTransformBtn").onclick = () => {
+      const expected = currentStory().transform.method;
+      const ok = $("transformChoice").value === expected;
+      $("transformFeedback").innerHTML = ok ? `<span class="ok">Дұрыс тәсіл!</span>` : `<span class="err">Басқа тәсіл: ${expected}</span>`;
+    };
+    $("fcFlipBtn").onclick = () => { state.fcFlipped = !state.fcFlipped; renderGames(); };
+    $("fcSpeakBtn").onclick = () => speak($("fcFront").textContent);
+    $("fcNextBtn").onclick = () => { state.fcIndex += 1; state.fcFlipped = false; renderGames(); };
+    $("checkMatchBtn").onclick = () => {
+      const sels = [...document.querySelectorAll(".match-select")];
+      const ok = sels.filter((s) => s.value === s.dataset.ans).length;
+      $("matchResult").textContent = `${ok} / ${sels.length} дұрыс`;
+    };
+    $("blitzStartBtn").onclick = () => {
+      clearInterval(state.blitzTimerId);
+      let left = 10;
+      state.blitzScore = 0;
+      $("blitzTimer").textContent = "10s";
+      $("blitzScore").textContent = "Ұпай: 0";
+      nextBlitzRound();
+      state.blitzTimerId = setInterval(() => {
+        left -= 1;
+        $("blitzTimer").textContent = `${left}s`;
+        if (left <= 0) {
+          clearInterval(state.blitzTimerId);
+          $("blitzOptions").innerHTML = "";
+          $("blitzWord").textContent = "Аяқталды!";
+        }
+      }, 1000);
+    };
+    $("exportBtn").onclick = () => {
+      const rows = [
+        ["Student", "Story", "Done", "Notes"],
+        ...STORIES.map((s) => [
+          state.student || "Student",
+          s.title,
+          state.done.includes(s.id) ? "Yes" : "No",
+          (state.notes[s.id] || "").replace(/"/g, '""')
+        ])
+      ];
+      const csv = rows.map((r) => r.map((c) => `"${c}"`).join(",")).join("\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "shb-24-1-report.csv";
+      a.click();
+    };
+    $("popClose").onclick = () => $("popover").classList.add("hidden");
+
+    render();
+  </script>
+</body>
+</html>
